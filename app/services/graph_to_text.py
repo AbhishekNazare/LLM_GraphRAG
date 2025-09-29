@@ -3,38 +3,38 @@
 from app.services.logging_service import log_service
 from app.retrievers.linker import EntityLinker
 
-class GraphToText:
-    def __init__(self):
-        self.linker = EntityLinker()
+linker = EntityLinker()
 
+class GraphToText:
     def convert(self, triples, request_id=""):
         """
-        Convert triples (head, relation, tail) into natural language sentences.
-        If already strings, just return them.
+        Convert ontology triples into natural language text.
+        Uses EntityLinker to resolve IDs → human-readable labels.
         """
-        sentences = []
+        text_facts = []
+        for triple in triples:
+            if not isinstance(triple, (list, tuple)) or len(triple) != 3:
+                log_service.log(request_id, "GraphToText-Error", triples, f"Malformed triple: {triple}")
+                continue  # or raise an error
+            head, relation, tail = triple
+            head_label = linker.label(head)
+            tail_label = linker.label(tail)
 
-        # Check if input looks like triples or plain strings
-        if all(isinstance(t, tuple) and len(t) == 3 for t in triples):
-            for head, relation, tail in triples:
-                head_label = self._label(head)
-                tail_label = self._label(tail)
-                sentence = f"{head_label} {relation.replace('_', ' ')} {tail_label}"
-                sentences.append(sentence)
-        else:
-            # Already strings, just forward them
-            sentences = [str(t) for t in triples]
+            # turn relation into nicer English
+            if relation == "treated_by":
+                sentence = f"{head_label} is treated by {tail_label}"
+            elif relation == "risk_factor":
+                sentence = f"{head_label} has risk factor {tail_label}"
+            elif relation == "contraindicated_with":
+                sentence = f"{head_label} is contraindicated with {tail_label}"
+            else:
+                sentence = f"{head_label} {relation} {tail_label}"
 
-        log_service.log(request_id, "GraphToText", triples, sentences)
-        return sentences
+            text_facts.append(sentence)
 
-    def _label(self, uri: str) -> str:
-        """Try mapping URI to a label, else return URI itself."""
-        for k, v in self.linker.label_map.items():
-            if v.lower() == uri.lower():
-                return k
-        return uri
+        # log both raw and converted
+        log_service.log(request_id, "GraphToText", triples, text_facts)
+        return text_facts
 
 
-# Global instance
 graph_to_text = GraphToText()

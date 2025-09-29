@@ -16,8 +16,16 @@ class EntityLinker:
                 "fracture": "OHD:000999",
                 "bone fracture": "OHD:000999",
                 "broken bone": "OHD:000999",
-                "scaling and root planing": "OHD:0002345"
+                "scaling and root planing": "OHD:0002345",
+                "cast treatment": "OHD:0002345",
+                "osteoporosis": "OHD:0004567",
+                "anticoagulant medication": "SNOMED:222222"
             }
+
+        # Build reverse map (ID → label) for GraphToText
+        self.id_map = {}
+        for label, uri in self.label_map.items():
+            self.id_map.setdefault(uri.lower(), label)
 
     def map(self, entity: str, request_id=""):
         entity = entity.lower().strip()
@@ -31,5 +39,11 @@ class EntityLinker:
             uri = self.label_map[match[0]] if match else None
 
         # 3️⃣ Log the mapping
-        log_service.log("EntityLinking", entity, uri, request_id)
+        log_service.log(request_id, "EntityLinking", entity, uri)
         return uri
+
+    def label(self, uri: str) -> str:
+        """Convert ontology ID → human-readable label if available"""
+        if not uri:
+            return uri
+        return self.id_map.get(uri.lower().strip(), uri)
